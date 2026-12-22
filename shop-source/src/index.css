@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { --c-cream: 245 242 235; --c-cream2: 236 230 216; --c-forest: 22 38 29; --c-forest2: 34 56 43; --c-terra: 180 69 44; --c-char: 35 33 30; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-cream text-char font-sans antialiased; overflow-x: clip; }
+  h1, h2, h3 { @apply font-display; letter-spacing: -0.01em; }
+  :lang(bn) h1, :lang(bn) h2, :lang(bn) h3 { letter-spacing: 0; }
+  :focus-visible { outline: 2px solid rgb(var(--c-terra)); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full border bg-transparent px-5 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50; min-height: 44px; }
+  .btn-primary { @apply border-forest text-forest hover:bg-forest/10; }
+  .btn-terra { @apply border-terra text-terra hover:bg-terra/10; }
+  .btn-light { @apply border-cream text-cream hover:bg-cream/15; }
+  .btn-ghost { @apply border-forest/25 text-forest hover:bg-forest/5; }
+  .btn-ghost-light { @apply border-cream/40 text-cream hover:bg-cream/10; }
+  .btn[aria-selected='true'], .btn[aria-pressed='true'] { box-shadow: inset 0 0 0 1px currentColor; }
+  .input { @apply w-full rounded-xl border border-forest/20 bg-white px-3.5 py-2.5 text-[15px] text-char placeholder:text-char/40 focus:border-forest focus:outline-none; min-height: 44px; }
+  .card { @apply rounded-2xl border border-forest/10 bg-white; }
+  .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-char/60; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-terra; }
+}
