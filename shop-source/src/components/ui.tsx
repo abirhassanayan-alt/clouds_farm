@@ -62,6 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((x) => [...x, { id, text: typeof m === 'string' ? m : l(m), kind }])
     setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 4000)
   }, [l])
+  useEffect(() => { const h = (e: Event) => toast((e as CustomEvent<L>).detail, 'err'); window.addEventListener('cf-sync-error', h); return () => window.removeEventListener('cf-sync-error', h) }, [toast])
   return (
     <ToastCtx.Provider value={{ toast }}>
       {children}

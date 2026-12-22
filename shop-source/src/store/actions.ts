@@ -9,7 +9,7 @@ const fail = (en: string, bn: string): Res<never> => ({ ok: false, error: { en, 
 const ok = <T,>(db: DB, data: T): Res<T> => ({ ok: true, db, data })
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3)
 const nowIso = () => new Date().toISOString()
-export const todayLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())   // farm's own date, same on the server and every device
 export const effAvail = (p: Product) => (p.availability === 'available' && p.stock !== null && p.stock <= 0 ? 'soldout' : p.availability)
 export const discountFor = (p: { discount?: number }, c?: { discount?: number } | null) => Math.max(p.discount ?? 0, c?.discount ?? 0)
 export const lineTotal = (price: number, qty: number, pct: number) => Math.round((price * qty * (100 - pct)) / 100)
@@ -21,7 +21,7 @@ const addTxn = (db: DB, customerId: string, type: Txn['type'], amount: number, n
   ...db, txns: [{ id: uid('t'), customerId, type, amount, note, date: nowIso() }, ...db.txns],
 })
 
-export function signup(db: DB, a: { name: string; phone: string; password: string; address: string }): Res<string> {
+function signup_(db: DB, a: { name: string; phone: string; password: string; address: string }): Res<string> {
   const name = a.name.trim(), phone = normPhone(a.phone)
   if (name.length < 2) return fail('Please enter your name.', 'আপনার নাম লিখুন।')
   if (!validPhone(phone)) return fail('Enter a valid Bangladeshi mobile number (01XXXXXXXXX).', 'সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)।')
@@ -32,14 +32,14 @@ export function signup(db: DB, a: { name: string; phone: string; password: strin
   return ok({ ...db, customers: [...db.customers, c] }, c.id)
 }
 
-export function verifyLogin(db: DB, phoneRaw: string, password: string): Res<string> {
+function verifyLogin_(db: DB, phoneRaw: string, password: string): Res<string> {
   const phone = normPhone(phoneRaw)
   const c = db.customers.find((x) => x.phone === phone)
   if (!c || hashPassword(c.salt, password) !== c.hash) return fail('Wrong number or password.', 'নম্বর বা পাসওয়ার্ড সঠিক নয়।')
   return ok(db, c.id)
 }
 
-export function updateProfile(db: DB, id: string, a: { name: string; phone: string; email: string; address: string }): Res<null> {
+function updateProfile_(db: DB, id: string, a: { name: string; phone: string; email: string; address: string }): Res<null> {
   const name = a.name.trim(), phone = normPhone(a.phone), email = a.email.trim()
   if (!db.customers.some((c) => c.id === id)) return fail('Account not found.', 'অ্যাকাউন্ট পাওয়া যায়নি।')
   if (name.length < 2) return fail('Please enter your name.', 'আপনার নাম লিখুন।')
@@ -49,7 +49,7 @@ export function updateProfile(db: DB, id: string, a: { name: string; phone: stri
   return ok(mapCustomer(db, id, (c) => ({ ...c, name, phone, email, address: a.address.trim() })), null)
 }
 
-export function changePassword(db: DB, id: string, oldPw: string, newPw: string): Res<null> {
+function changePassword_(db: DB, id: string, oldPw: string, newPw: string): Res<null> {
   const c = db.customers.find((x) => x.id === id)
   if (!c) return fail('Account not found.', 'অ্যাকাউন্ট পাওয়া যায়নি।')
   if (hashPassword(c.salt, oldPw) !== c.hash) return fail('Current password is wrong.', 'বর্তমান পাসওয়ার্ড সঠিক নয়।')
@@ -58,14 +58,14 @@ export function changePassword(db: DB, id: string, oldPw: string, newPw: string)
   return ok(mapCustomer(db, id, (x) => ({ ...x, salt, hash: hashPassword(salt, newPw) })), null)
 }
 
-export function adminResetPassword(db: DB, id: string, newPw: string): Res<null> {
+function adminResetPassword_(db: DB, id: string, newPw: string): Res<null> {
   if (!db.customers.some((x) => x.id === id)) return fail('Account not found.', 'অ্যাকাউন্ট পাওয়া যায়নি।')
   if (newPw.length < 6 || newPw.length > 64) return fail('Password must be 6–64 characters.', 'পাসওয়ার্ড ৬–৬৪ অক্ষরের হতে হবে।')
   const salt = newSalt()
   return ok(mapCustomer(db, id, (x) => ({ ...x, salt, hash: hashPassword(salt, newPw) })), null)
 }
 
-export function placeOrder(db: DB, a: { customerId: string; productId: string; qty: number; payment: 'Wallet' | 'Cash'; address: string; visitDate?: string; couponId?: string }): Res<Order> {
+function placeOrder_(db: DB, a: { customerId: string; productId: string; qty: number; payment: 'Wallet' | 'Cash'; address: string; visitDate?: string; couponId?: string }): Res<Order> {
   const cust = db.customers.find((c) => c.id === a.customerId)
   if (!cust) return fail('Please log in first.', 'আগে লগইন করুন।')
   if (cust.blocked) return fail('This account is blocked. Please contact the farm.', 'এই অ্যাকাউন্ট ব্লক করা আছে। ফার্মের সাথে যোগাযোগ করুন।')
@@ -118,7 +118,7 @@ export function placeOrder(db: DB, a: { customerId: string; productId: string; q
   return ok(next, order)
 }
 
-export function setOrderStatus(db: DB, orderId: string, status: OrderStatus, actor: { admin: true } | { customerId: string }): Res<Order> {
+function setOrderStatus_(db: DB, orderId: string, status: OrderStatus, actor: { admin: true } | { customerId: string }): Res<Order> {
   const o = db.orders.find((x) => x.id === orderId)
   if (!o) return fail('Order not found.', 'অর্ডার পাওয়া যায়নি।')
   if ('customerId' in actor && (o.customerId !== actor.customerId || status !== 'Cancelled' || o.status !== 'Pending'))
@@ -140,7 +140,7 @@ export function setOrderStatus(db: DB, orderId: string, status: OrderStatus, act
   return ok(next, next.orders.find((x) => x.id === orderId) as Order)
 }
 
-export function requestTopUp(db: DB, a: { customerId: string; method: TopUpMethod; refId: string; amount: number }): Res<TopUp> {
+function requestTopUp_(db: DB, a: { customerId: string; method: TopUpMethod; refId: string; amount: number }): Res<TopUp> {
   const c = db.customers.find((x) => x.id === a.customerId)
   if (!c) return fail('Please log in first.', 'আগে লগইন করুন।')
   if (c.blocked) return fail('This account is blocked.', 'এই অ্যাকাউন্ট ব্লক করা আছে।')
@@ -154,7 +154,7 @@ export function requestTopUp(db: DB, a: { customerId: string; method: TopUpMetho
   return ok({ ...db, topups: [t, ...db.topups] }, t)
 }
 
-export function resolveTopUp(db: DB, id: string, approve: boolean): Res<TopUp> {
+function resolveTopUp_(db: DB, id: string, approve: boolean): Res<TopUp> {
   const t = db.topups.find((x) => x.id === id)
   if (!t) return fail('Request not found.', 'অনুরোধ পাওয়া যায়নি।')
   if (t.status !== 'Pending') return fail('This request was already handled.', 'এই অনুরোধ আগেই নিষ্পত্তি হয়েছে।')
@@ -167,7 +167,7 @@ export function resolveTopUp(db: DB, id: string, approve: boolean): Res<TopUp> {
   return ok(next, next.topups.find((x) => x.id === id) as TopUp)
 }
 
-export function adminAdjust(db: DB, customerId: string, mode: 'add' | 'deduct', amount: number, reason: string): Res<null> {
+function adminAdjust_(db: DB, customerId: string, mode: 'add' | 'deduct', amount: number, reason: string): Res<null> {
   const c = db.customers.find((x) => x.id === customerId)
   if (!c) return fail('Customer not found.', 'গ্রাহক পাওয়া যায়নি।')
   if (!isInt(amount) || amount < 1 || amount > 1000000) return fail('Enter a whole amount of at least ৳1.', 'কমপক্ষে ৳১ এর পূর্ণ সংখ্যা দিন।')
@@ -180,12 +180,12 @@ export function adminAdjust(db: DB, customerId: string, mode: 'add' | 'deduct', 
   return ok(next, null)
 }
 
-export function setBlocked(db: DB, id: string, blocked: boolean): Res<null> {
+function setBlocked_(db: DB, id: string, blocked: boolean): Res<null> {
   if (!db.customers.some((c) => c.id === id)) return fail('Customer not found.', 'গ্রাহক পাওয়া যায়নি।')
   return ok(mapCustomer(db, id, (c) => ({ ...c, blocked })), null)
 }
 
-export function upsertProduct(db: DB, p: Product): Res<null> {
+function upsertProduct_(db: DB, p: Product): Res<null> {
   if (!p.name.en.trim() || !p.name.bn.trim()) return fail('Enter the name in both languages.', 'দুই ভাষাতেই নাম লিখুন।')
   if (!p.desc.en.trim() || !p.desc.bn.trim()) return fail('Enter the description in both languages.', 'দুই ভাষাতেই বিবরণ লিখুন।')
   if (!p.unit.en.trim() || !p.unit.bn.trim()) return fail('Enter the unit in both languages.', 'দুই ভাষাতেই একক লিখুন।')
@@ -197,38 +197,38 @@ export function upsertProduct(db: DB, p: Product): Res<null> {
   return ok({ ...db, products: exists ? db.products.map((x) => (x.id === p.id ? p : x)) : [...db.products, p] }, null)
 }
 
-export function deleteProduct(db: DB, id: string): Res<null> {
+function deleteProduct_(db: DB, id: string): Res<null> {
   if (!db.products.some((x) => x.id === id)) return fail('Product not found.', 'পণ্য পাওয়া যায়নি।')
   return ok({ ...db, products: db.products.filter((x) => x.id !== id) }, null)
 }
 
-export function setCustomerDiscount(db: DB, id: string, pct: number): Res<null> {
+function setCustomerDiscount_(db: DB, id: string, pct: number): Res<null> {
   if (!db.customers.some((c) => c.id === id)) return fail('Customer not found.', 'গ্রাহক পাওয়া যায়নি।')
   if (!isInt(pct) || pct < 0 || pct > 90) return fail('Discount must be 0–90%.', 'ছাড় ০–৯০% এর মধ্যে হতে হবে।')
   return ok(mapCustomer(db, id, (c) => ({ ...c, discount: pct })), null)
 }
 
-export function setColors(db: DB, colors: Colors): Res<null> {
+function setColors_(db: DB, colors: Colors): Res<null> {
   if (!(Object.values(colors) as string[]).every(hexOk)) return fail('Enter every colour as a hex code like #16261D.', 'প্রতিটি রং #16261D এর মতো হেক্স কোডে দিন।')
   return ok({ ...db, settings: { ...db.settings, colors } }, null)
 }
-export function setSiteImage(db: DB, key: string, src: string | null): Res<null> {
+function setSiteImage_(db: DB, key: string, src: string | null): Res<null> {
   const images = { ...db.settings.images }
   if (src === null) delete images[key]
   else { if (!okImg(src)) return fail('That photo is not valid.', 'ছবিটি সঠিক নয়।'); images[key] = src }
   return ok({ ...db, settings: { ...db.settings, images } }, null)
 }
-export function addGalleryImage(db: DB, src: string): Res<null> {
+function addGalleryImage_(db: DB, src: string): Res<null> {
   if (!okImg(src)) return fail('That photo is not valid.', 'ছবিটি সঠিক নয়।')
   if (db.settings.gallery.length >= 12) return fail('The gallery can hold up to 12 extra photos.', 'গ্যালারিতে সর্বোচ্চ ১২টি অতিরিক্ত ছবি রাখা যায়।')
   return ok({ ...db, settings: { ...db.settings, gallery: [...db.settings.gallery, src] } }, null)
 }
-export function removeGalleryImage(db: DB, index: number): Res<null> {
+function removeGalleryImage_(db: DB, index: number): Res<null> {
   return ok({ ...db, settings: { ...db.settings, gallery: db.settings.gallery.filter((_, i) => i !== index) } }, null)
 }
 
 // ---- Reviews: customers write, the admin approves before anything becomes public ----
-export function submitReview(db: DB, a: { customerId: string; rating: number; text: string }): Res<Review> {
+function submitReview_(db: DB, a: { customerId: string; rating: number; text: string }): Res<Review> {
   const c = db.customers.find((x) => x.id === a.customerId)
   if (!c) return fail('Please log in to write a review.', 'রিভিউ লিখতে লগইন করুন।')
   if (c.blocked) return fail('Your account is blocked.', 'আপনার অ্যাকাউন্ট ব্লক করা আছে।')
@@ -243,14 +243,14 @@ export function submitReview(db: DB, a: { customerId: string; rating: number; te
   return ok({ ...db, reviews: [r, ...(db.reviews ?? [])] }, r)
 }
 
-export function resolveReview(db: DB, id: string, approve: boolean): Res<null> {
+function resolveReview_(db: DB, id: string, approve: boolean): Res<null> {
   const r = (db.reviews ?? []).find((x) => x.id === id)
   if (!r) return fail('Review not found.', 'রিভিউ পাওয়া যায়নি।')
   const next = { ...db, reviews: db.reviews.map((x) => (x.id === id ? { ...x, status: approve ? 'Approved' as const : 'Rejected' as const } : x)) }
   return ok(approve ? grantCoupon(next, r.customerId, 'review', r.id) : next, null)
 }
 
-export function deleteReview(db: DB, id: string): Res<null> {
+function deleteReview_(db: DB, id: string): Res<null> {
   return ok({ ...db, reviews: (db.reviews ?? []).filter((x) => x.id !== id) }, null)
 }
 
@@ -265,7 +265,7 @@ function grantCoupon(db: DB, customerId: string, reason: Coupon['reason'], sourc
   return { ...db, coupons: [c, ...(db.coupons ?? [])] }
 }
 
-export function submitProof(db: DB, a: { customerId: string; kind: 'moment' | 'social'; image: string; caption: string }): Res<Submission> {
+function submitProof_(db: DB, a: { customerId: string; kind: 'moment' | 'social'; image: string; caption: string }): Res<Submission> {
   const c = db.customers.find((x) => x.id === a.customerId)
   if (!c) return fail('Please log in first.', 'আগে লগইন করুন।')
   if (c.blocked) return fail('Your account is blocked.', 'আপনার অ্যাকাউন্ট ব্লক করা আছে।')
@@ -280,19 +280,19 @@ export function submitProof(db: DB, a: { customerId: string; kind: 'moment' | 's
   return ok({ ...db, submissions: [s, ...(db.submissions ?? [])] }, s)
 }
 
-export function resolveSubmission(db: DB, id: string, approve: boolean): Res<null> {
+function resolveSubmission_(db: DB, id: string, approve: boolean): Res<null> {
   const s = (db.submissions ?? []).find((x) => x.id === id)
   if (!s) return fail('Not found.', 'পাওয়া যায়নি।')
   const next = { ...db, submissions: db.submissions.map((x) => (x.id === id ? { ...x, status: approve ? 'Approved' as const : 'Rejected' as const } : x)) }
   return ok(approve ? grantCoupon(next, s.customerId, s.kind, s.id) : next, null)
 }
 
-export function deleteSubmission(db: DB, id: string): Res<null> {
+function deleteSubmission_(db: DB, id: string): Res<null> {
   return ok({ ...db, submissions: (db.submissions ?? []).filter((x) => x.id !== id) }, null)
 }
 
 // ---- Order updates from the farm, and cancelling a discount on an order ----
-export function addOrderNote(db: DB, orderId: string, text: string): Res<null> {
+function addOrderNote_(db: DB, orderId: string, text: string): Res<null> {
   const o = db.orders.find((x) => x.id === orderId)
   if (!o) return fail('Order not found.', 'অর্ডার পাওয়া যায়নি।')
   const tx = text.trim().replace(/\s+/g, ' ')
@@ -302,7 +302,7 @@ export function addOrderNote(db: DB, orderId: string, text: string): Res<null> {
   return ok({ ...db, orders: db.orders.map((x) => (x.id === orderId ? { ...x, notes } : x)) }, null)
 }
 
-export function removeOrderDiscount(db: DB, orderId: string): Res<null> {
+function removeOrderDiscount_(db: DB, orderId: string): Res<null> {
   const o = db.orders.find((x) => x.id === orderId)
   if (!o) return fail('Order not found.', 'অর্ডার পাওয়া যায়নি।')
   if (!o.discountPct) return fail('This order has no discount.', 'এই অর্ডারে কোনো ছাড় নেই।')
@@ -322,7 +322,7 @@ export function removeOrderDiscount(db: DB, orderId: string): Res<null> {
 }
 const money0 = (n: number) => '৳' + n
 
-export function addCustomerReply(db: DB, orderId: string, customerId: string, text: string): Res<null> {
+function addCustomerReply_(db: DB, orderId: string, customerId: string, text: string): Res<null> {
   const o = db.orders.find((x) => x.id === orderId)
   if (!o || o.customerId !== customerId) return fail('Order not found.', 'অর্ডার পাওয়া যায়নি।')
   const c = db.customers.find((x) => x.id === customerId)
@@ -334,3 +334,45 @@ export function addCustomerReply(db: DB, orderId: string, customerId: string, te
   if (notes.filter((n) => n.from === 'customer').length >= 15) return fail('Message limit reached for this order. Please call the farm.', 'এই অর্ডারের বার্তার সীমা শেষ। ফার্মে ফোন করুন।')
   return ok({ ...db, orders: db.orders.map((x) => (x.id === orderId ? { ...x, notes: [...notes, { text: tx, date: nowIso(), from: 'customer' as const }] } : x)) }, null)
 }
+
+// --- Call recording -------------------------------------------------------------------------
+// In shared-database mode the same action runs twice: instantly in the browser (so the screen reacts
+// at once) and again on the server, which is the one that counts. Recording the call name and
+// arguments lets the browser tell the server exactly what was asked.
+let depth = 0
+let last: { name: string; args: unknown[] } | null = null
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function rec<F extends (db: DB, ...a: any[]) => any>(name: string, f: F): F {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ((db: DB, ...a: any[]) => { if (depth === 0) last = { name, args: a }; depth++; try { return f(db, ...a) } finally { depth-- } }) as F
+}
+export const takeCall = () => { const c = last; last = null; return c }
+export const signup = rec('signup', signup_)
+export const verifyLogin = rec('verifyLogin', verifyLogin_)
+export const updateProfile = rec('updateProfile', updateProfile_)
+export const changePassword = rec('changePassword', changePassword_)
+export const adminResetPassword = rec('adminResetPassword', adminResetPassword_)
+export const placeOrder = rec('placeOrder', placeOrder_)
+export const setOrderStatus = rec('setOrderStatus', setOrderStatus_)
+export const requestTopUp = rec('requestTopUp', requestTopUp_)
+export const resolveTopUp = rec('resolveTopUp', resolveTopUp_)
+export const adminAdjust = rec('adminAdjust', adminAdjust_)
+export const setBlocked = rec('setBlocked', setBlocked_)
+export const upsertProduct = rec('upsertProduct', upsertProduct_)
+export const deleteProduct = rec('deleteProduct', deleteProduct_)
+export const setCustomerDiscount = rec('setCustomerDiscount', setCustomerDiscount_)
+export const setColors = rec('setColors', setColors_)
+export const setSiteImage = rec('setSiteImage', setSiteImage_)
+export const addGalleryImage = rec('addGalleryImage', addGalleryImage_)
+export const removeGalleryImage = rec('removeGalleryImage', removeGalleryImage_)
+export const submitReview = rec('submitReview', submitReview_)
+export const resolveReview = rec('resolveReview', resolveReview_)
+export const deleteReview = rec('deleteReview', deleteReview_)
+export const submitProof = rec('submitProof', submitProof_)
+export const resolveSubmission = rec('resolveSubmission', resolveSubmission_)
+export const deleteSubmission = rec('deleteSubmission', deleteSubmission_)
+export const addOrderNote = rec('addOrderNote', addOrderNote_)
+export const removeOrderDiscount = rec('removeOrderDiscount', removeOrderDiscount_)
+export const addCustomerReply = rec('addCustomerReply', addCustomerReply_)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const ACTIONS: Record<string, (db: DB, ...a: any[]) => Res<unknown>> = { signup, verifyLogin, updateProfile, changePassword, adminResetPassword, placeOrder, setOrderStatus, requestTopUp, resolveTopUp, adminAdjust, setBlocked, upsertProduct, deleteProduct, setCustomerDiscount, setColors, setSiteImage, addGalleryImage, removeGalleryImage, submitReview, resolveReview, deleteReview, submitProof, resolveSubmission, deleteSubmission, addOrderNote, removeOrderDiscount, addCustomerReply }

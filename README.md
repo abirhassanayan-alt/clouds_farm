@@ -7,4 +7,6 @@ Website for Clouds Farm (Birampur, Dinajpur, Bangladesh): a scroll-film landing 
 - `media/` holds the film frames and photos.
 - `shop-source/` is the source of the shop app (Vite, React, TypeScript, Tailwind). Run `npm install` then `npm run build` in it, and copy `dist/index.html` to `app.html` in the root.
 
-Note: accounts, orders and wallets are saved in each visitor's own browser (localStorage). A shared database (for example Firebase or Supabase) is needed for real multi-user use.
+Shared database: see `SUPABASE_SETUP.md` (about 15 minutes, free). Until then the site runs in demo mode.
+
+Note (demo mode): accounts, orders and wallets are saved in each visitor's own browser (localStorage). The shared database setup fixes this.

@@ -4,9 +4,10 @@
 // interface in ./db.ts for that provider. Authentication, wallet balances, orders and
 // top-up approvals MUST be enforced server-side (security rules / row-level security).
 export const backendConfig = {
-  provider: 'local' as 'local' | 'firebase' | 'supabase',
+  // Set at hosting time by config.js (window.CF_API_URL = the Supabase Edge Function address). Empty = demo mode on this browser only.
+  provider: ((typeof window !== 'undefined' && (window as unknown as { CF_API_URL?: string }).CF_API_URL) ? 'supabase' : 'local') as 'local' | 'firebase' | 'supabase',
   firebase: { apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: '' },
-  supabase: { url: '', anonKey: '' },
+  supabase: { url: (typeof window !== 'undefined' && (window as unknown as { CF_API_URL?: string }).CF_API_URL) || '', anonKey: '' },
   // Prototype-only admin credential (salted SHA-256). Replace with a real admin role on the server.
   admin: {
     username: '@ABIR1315',

@@ -17,9 +17,9 @@ export function Admin() {
   const { isAdmin, adminLogin } = useStore()
   const [u, setU] = useState(''); const [p, setP] = useState(''); const [err, setErr] = useState('')
   if (!isAdmin) {
-    const go = (e: React.FormEvent) => {
+    const go = async (e: React.FormEvent) => {
       e.preventDefault()
-      const r = adminLogin(u, p)
+      const r = await adminLogin(u, p)
       if (!r.ok) setErr(r.wait ? t(`Too many attempts. Try again in ${r.wait}s.`, `অনেকবার চেষ্টা হয়েছে। ${r.wait} সেকেন্ড পরে আবার চেষ্টা করুন।`) : t('Wrong username or password.', 'ইউজারনেম বা পাসওয়ার্ড সঠিক নয়।'))
     }
     return (

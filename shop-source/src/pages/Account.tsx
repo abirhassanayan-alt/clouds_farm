@@ -166,14 +166,14 @@ function OrdersTab() {
 
 function ProfileTab() {
   const { t, l } = useLang()
-  const { me, run } = useStore()
+  const { me, run, runAsync } = useStore()
   const toast = useToast()
   const [f, setF] = useState({ name: me?.name ?? '', phone: me?.phone ?? '', email: me?.email ?? '', address: me?.address ?? '' })
   const [pw, setPw] = useState({ old: '', next: '' })
   const [e1, setE1] = useState(''); const [e2, setE2] = useState('')
   if (!me) return null
   const save = (e: React.FormEvent) => { e.preventDefault(); setE1(''); const r = run((d) => updateProfile(d, me.id, f)); if (r.ok) toast(t('Profile saved', 'প্রোফাইল সংরক্ষিত')); else setE1(l(r.error)) }
-  const chg = (e: React.FormEvent) => { e.preventDefault(); setE2(''); const r = run((d) => changePassword(d, me.id, pw.old, pw.next)); if (r.ok) { setPw({ old: '', next: '' }); toast(t('Password changed', 'পাসওয়ার্ড পরিবর্তিত')) } else setE2(l(r.error)) }
+  const chg = async (e: React.FormEvent) => { e.preventDefault(); setE2(''); const r = await runAsync((d) => changePassword(d, me.id, pw.old, pw.next)); if (r.ok) { setPw({ old: '', next: '' }); toast(t('Password changed', 'পাসওয়ার্ড পরিবর্তিত')) } else setE2(l(r.error)) }
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <form onSubmit={save} className="card space-y-4 p-5">

@@ -13,9 +13,9 @@ export function Login() {
   const [err, setErr] = useState('')
   useEffect(() => { if (me) navigate('account') }, [me])
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value })
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
-    const r = mode === 'login' ? login(f.phone, f.password) : signup(f)
+    const r = await (mode === 'login' ? login(f.phone, f.password) : signup(f))
     if (r.ok) toast(t('Welcome to Clouds Farm', 'ক্লাউডস ফার্মে স্বাগতম')); else setErr(l(r.error))
   }
   return (
