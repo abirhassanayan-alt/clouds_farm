@@ -185,25 +185,40 @@
   var dirty2 = false;
   function blit(i, x, y, w, h) { var s = sheets[(i / PER) | 0], k = i % PER; ctx.drawImage(s, 0, k * FH, FW, FH, x, y, w, h); }
 
-  // Preload every frame first (with a real progress bar) so scrubbing never waits on the network.
+  // Load the film progressively: the opening seconds gate the loader, the rest keeps arriving in the background
+  // (with retries and timeouts), so a slow or flaky phone connection never ends up with a blank page.
+  var GATE = Math.min(NS, 8), LIMIT = 6, got = 0, gateDone = 0, nextI = 0, active = 0, tried = {};
+  function got1(i, bl) {
+    blobs[i] = bl; got++;
+    if (!HAS_BMP) { var im = new Image(); im.onload = function () { sheets[i] = im; dirty2 = true; }; im.src = URL.createObjectURL(bl); }
+    else dirty2 = true;
+  }
+  function fetchSheet(i) {
+    var tries = tried[i] = (tried[i] || 0) + 1;
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 30000);
+    return fetch(name(i) + (tries > 1 ? '?r=' + tries : ''), ctl ? { signal: ctl.signal } : undefined)
+      .then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+      .then(function (bl) { clearTimeout(to); return bl; }, function (e) { clearTimeout(to); throw e; });
+  }
   function loadAll() {
     return new Promise(function (resolve, reject) {
-      var next = 0, active = 0, done = 0, failed = 0, LIMIT = 8;
-      function one(i, tries) {
-        fetch(name(i) + (tries ? '?r=' + tries : '')).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (bl) {
-          blobs[i] = bl;
-          if (HAS_BMP) { finish(); return; }
-          var im = new Image(); im.onload = function () { sheets[i] = im; finish(); }; im.onerror = function () { failed++; finish(); };
-          im.src = URL.createObjectURL(bl);
-        }).catch(function () { if (tries < 2) { one(i, tries + 1); } else { failed++; finish(); } });
+      var opened = false, gateFailed = false;
+      function done1(i, ok) {
+        active--;
+        if (i < GATE) {
+          if (ok) { gateDone++; setProgress(gateDone / GATE); if (gateDone >= GATE && !opened) { opened = true; resolve(); } }
+          else if (!opened && !gateFailed) { gateFailed = true; reject(new Error('frames')); }
+        }
+        pump();
       }
-      function finish() {
-        active--; done++;
-        setProgress(done / NS);
-        if (done >= NS) { failed > 0 ? reject(new Error('frames')) : resolve(); }
-        else pump();
+      function one(i) {
+        fetchSheet(i).then(function (bl) { got1(i, bl); done1(i, true); }, function () {
+          if (tried[i] < 5) { setTimeout(function () { one(i); }, 400 * tried[i]); }   // try again a few times, slowly
+          else done1(i, false);
+        });
       }
-      function pump() { while (active < LIMIT && next < NS) { active++; one(next++, 0); } }
+      function pump() { while (active < LIMIT && nextI < NS) { active++; one(nextI++); } }
+      window.addEventListener('online', function () { for (var k = 0; k < NS; k++) if (!blobs[k] && tried[k] >= 5) { tried[k] = 0; active++; one(k); } });
       pump();
     });
   }
@@ -244,7 +259,9 @@
       var i = Math.min(N - 1, Math.floor(pos)), f = pos - i;
       var j = Math.min(N - 1, i + 1);
       want((i / PER) | 0);
-      if (!sheets[(i / PER) | 0] || !sheets[(j / PER) | 0]) return;
+      while (i > 0 && !blobs[(i / PER) | 0]) { i = (((i / PER) | 0) * PER) - 1; f = 0; }   // not downloaded yet: hold the last frame we have
+      if (!sheets[(i / PER) | 0]) return;
+      if (!blobs[(j / PER) | 0] || !sheets[(j / PER) | 0] || j < i) { j = i; f = 0; }
       var fw = FW, fh = FH;
       var cover = Math.max(W / fw, H / fh), fitW = W / fw, s = cover, k = 0;
       // On tall phone screens the film is cover-cropped; at the very end it pulls back to show the whole pack shot.
