@@ -70,6 +70,7 @@ export function WeatherLayer({ off }: { off?: boolean }) {
     const bokeh = snowing ? mk(cut(22), () => ({ x: R() * W, y: R() * H, v: 18 + R() * 38, s: 14 + R() * 34, a: R() * 6.28, r: 0.3 + R() * 0.5, c: 0.16 + R() * 0.16 })) : []
     // Fog and cloud: wide, soft banks drifting at different speeds, thicker near the bottom.
     const banks = fogBlob || snowing || wx.kind === 'cloud' || wet ? mk(fogBlob ? 15 : 8, () => ({ x: R() * W, y: fogBlob ? H * (0.25 + R() * 0.75) : H * R() * 0.45, v: (5 + R() * 11) * (R() < 0.7 ? 1 : -1), s: (fogBlob ? 260 : 190) + R() * 200, a: fogBlob ? 0.22 + R() * 0.12 : 0.17 + R() * 0.1, r: R() * 6.28, c: 0 })) : []
+    const motes = wx.kind === 'sun' ? mk(70, () => ({ x: R() * W, y: R() * H, v: 4 + R() * 10, s: 0.7 + R() * 1.5, a: R() * 6.28, r: R() * 0.8, c: R() })) : []
     const stars = wx.kind === 'night' ? mk(120, () => ({ x: R() * W, y: R() * H * 0.6, v: 0, s: 0.8 + R() * 1.4, a: 0, r: R() * 6.28, c: 0 })) : []
     const petals = sn === 'boshonto' && !wet ? mk(42, () => ({ x: R() * W, y: R() * H, v: 22 + R() * 26, s: 4 + R() * 4, a: R() * 6.28, r: (R() - 0.5) * 1.8, c: R() })) : []
     const kash = sn === 'shorot' && !wet ? mk(20, () => ({ x: R() * W, y: R() * H, v: 14 + R() * 14, s: 9 + R() * 7, a: R() * 6.28, r: (R() - 0.5) * 0.8, c: 0 })) : []
@@ -84,13 +85,40 @@ export function WeatherLayer({ off }: { off?: boolean }) {
       if (wet) { ctx.fillStyle = storm ? 'rgba(25,38,58,0.3)' : 'rgba(40,60,80,0.16)'; ctx.fillRect(0, 0, W, H) }
       if (wx.kind === 'night') { ctx.fillStyle = 'rgba(15,25,50,0.26)'; ctx.fillRect(0, 0, W, H) }
       if (wx.kind === 'sun') {
-        const cx = W * 0.86, cy = H * 0.04, rr = Math.max(W, H) * (0.6 + 0.03 * Math.sin(tt * 0.8))
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, 'rgba(255,200,90,0.62)'); g.addColorStop(0.3, 'rgba(255,190,90,0.26)'); g.addColorStop(1, 'rgba(255,180,70,0)')
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(tt * 0.03); ctx.fillStyle = 'rgba(255,205,110,0.11)'
-        for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-45, rr); ctx.lineTo(45, rr); ctx.fill() }
-        ctx.restore()
-        if (sn === 'grisma') { ctx.fillStyle = 'rgba(255,150,60,0.1)'; ctx.fillRect(0, 0, W, H) }
+        // Sunlight like a real photo: a warm wash, a soft bloom with a hot core, a few wide shafts that fade in and out as
+        // thin cloud passes, faint lens ghosts, and dust / pollen specks that glint as they drift through the light.
+        const cx = W * 0.88, cy = -H * 0.03, M = Math.max(W, H), br = 0.9 + 0.06 * Math.sin(tt * 0.31) + 0.04 * Math.sin(tt * 0.83 + 1.7)
+        const wash = ctx.createLinearGradient(cx, cy, W * 0.1, H * 0.95); wash.addColorStop(0, `rgba(255,214,140,${0.3 * br})`); wash.addColorStop(0.55, `rgba(255,222,165,${0.07 * br})`); wash.addColorStop(1, 'rgba(255,225,180,0)')
+        ctx.fillStyle = wash; ctx.fillRect(0, 0, W, H)
+        const bl = ctx.createRadialGradient(cx, cy, 0, cx, cy, M * 0.75); bl.addColorStop(0, `rgba(255,236,190,${0.7 * br})`); bl.addColorStop(0.08, `rgba(255,222,150,${0.42 * br})`); bl.addColorStop(0.28, `rgba(255,203,120,${0.16 * br})`); bl.addColorStop(1, 'rgba(255,190,100,0)')
+        ctx.fillStyle = bl; ctx.fillRect(0, 0, W, H)
+        const sg = ctx.createRadialGradient(cx, cy, M * 0.04, cx, cy, M * 1.05); sg.addColorStop(0, 'rgba(255,238,190,0.5)'); sg.addColorStop(0.55, 'rgba(255,230,170,0.22)'); sg.addColorStop(1, 'rgba(255,225,160,0)')
+        ctx.fillStyle = sg
+        for (let i = 0; i < 6; i++) {
+          const ang = 1.78 + i * 0.13 + 0.025 * Math.sin(tt * 0.11 + i * 1.9)
+          const inten = Math.max(0, 0.42 + 0.58 * Math.sin(tt * (0.1 + i * 0.021) + i * 2.4))   // clouds slowly dim and reveal each shaft
+          if (inten < 0.02) continue
+          for (const [w, al] of [[0.07, 0.35], [0.045, 0.45], [0.022, 0.6]] as const) {
+            ctx.globalAlpha = al * inten * (0.55 + 0.45 * (i % 3) / 2)
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang - w) * M * 1.6, cy + Math.sin(ang - w) * M * 1.6); ctx.lineTo(cx + Math.cos(ang + w) * M * 1.6, cy + Math.sin(ang + w) * M * 1.6); ctx.closePath(); ctx.fill()
+          }
+        }
+        ctx.globalAlpha = 1
+        for (const [t, rad, al] of [[0.42, 0.05, 0.07], [0.68, 0.085, 0.05], [0.95, 0.035, 0.07]] as const) {
+          const gx = cx + (W / 2 - cx) * t * 1.6, gy = cy + (H / 2 - cy) * t * 1.6, gr = M * rad
+          const gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr); gg.addColorStop(0, `rgba(255,225,160,${al * br})`); gg.addColorStop(0.7, `rgba(255,210,140,${al * 0.5 * br})`); gg.addColorStop(1, 'rgba(255,210,140,0)')
+          ctx.fillStyle = gg; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2)
+        }
+        for (const m of motes) {
+          m.x += (Math.cos(m.a + tt * 0.2) * 5 + m.v * 0.4) * k; m.y += (Math.sin(m.a * 1.7 + tt * 0.17) * 4 - m.v * 0.25) * k
+          if (m.x > W + 10) m.x = -10; if (m.x < -10) m.x = W + 10; if (m.y < -10) m.y = H + 10; if (m.y > H + 10) m.y = -10
+          const near = Math.max(0, 1 - Math.hypot(m.x - cx, m.y - cy) / (M * 1.1))   // brighter closer to the sun
+          const gl = Math.pow(Math.max(0, Math.sin(tt * (0.5 + m.r) + m.c * 40)), 3)   // brief glints as it turns in the light
+          ctx.fillStyle = `rgba(255,240,205,${(0.1 + 0.55 * gl) * (0.35 + near)})`
+          ctx.beginPath(); ctx.arc(m.x, m.y, m.s, 0, 6.28); ctx.fill()
+          if (gl > 0.4) { ctx.fillStyle = `rgba(255,235,190,${0.1 * gl * (0.35 + near)})`; ctx.beginPath(); ctx.arc(m.x, m.y, m.s * 3.2, 0, 6.28); ctx.fill() }
+        }
+        if (sn === 'grisma') { ctx.fillStyle = 'rgba(255,170,80,0.07)'; ctx.fillRect(0, 0, W, H) }
       }
       if (sn === 'hemonto' && (wx.kind === 'sun' || wx.kind === 'cloud')) {   // low golden morning light, slanting in from the top
         const g = ctx.createLinearGradient(0, 0, W, H * 0.7); g.addColorStop(0, 'rgba(255,205,120,0.34)'); g.addColorStop(0.5, 'rgba(255,205,120,0.1)'); g.addColorStop(1, 'rgba(255,205,120,0)')
