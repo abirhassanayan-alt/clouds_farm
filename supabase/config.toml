@@ -1,0 +1,4 @@
+project_id = "mhvyhlxjzaomiqwsjjor"
+
+[functions.api]
+verify_jwt = false
