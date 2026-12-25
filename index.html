@@ -178,7 +178,13 @@
       var near = Math.abs(k - si) <= 3;
       if (near && !sheets[k] && !pending[k] && blobs[k]) {
         pending[k] = 1;
-        (function (k) { createImageBitmap(blobs[k]).then(function (bm) { pending[k] = 0; sheets[k] = bm; dirty2 = true; }, function () { pending[k] = 0; }); })(k);
+        (function (k) { createImageBitmap(blobs[k]).then(function (bm) { pending[k] = 0; sheets[k] = bm; dirty2 = true; }, function () {
+          // some phones refuse createImageBitmap: fall back to a plain <img> for this sheet
+          var im = new Image(); pending[k] = 1;
+          im.onload = function () { pending[k] = 0; sheets[k] = im; dirty2 = true; };
+          im.onerror = function () { pending[k] = 0; blobs[k] = null; tried[k] = 0; };
+          im.src = URL.createObjectURL(blobs[k]);
+        }); })(k);
       } else if (!near && sheets[k] && sheets[k].close) { sheets[k].close(); sheets[k] = null; }
     }
   }
