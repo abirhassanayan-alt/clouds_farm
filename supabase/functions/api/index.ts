@@ -704,7 +704,7 @@ async function handle(body, store2, env) {
     if (op === "adminLogin") {
       const key = "admin", wait = braked(key, now);
       if (wait) return { status: 429, json: { ok: false, wait, error: { en: `Too many tries. Wait ${wait}s.`, bn: `\u0985\u09A8\u09C7\u0995\u09AC\u09BE\u09B0 \u09AD\u09C1\u09B2 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7\u0964 ${wait} \u09B8\u09C7\u0995\u09C7\u09A8\u09CD\u09A1 \u0985\u09AA\u09C7\u0995\u09CD\u09B7\u09BE \u0995\u09B0\u09C1\u09A8\u0964` } } };
-      const good = env.adminUser && env.adminPass && same(String(body.u ?? "").trim(), env.adminUser) && same(String(body.p ?? ""), env.adminPass);
+      const good = env.adminUser && env.adminPass && same(String(body.u ?? "").trim(), env.adminUser) && same(String(body.p ?? "").trim(), env.adminPass);
       if (!good) {
         failed(key, now);
         return { status: 401, json: { ok: false, error: { en: "Wrong username or password.", bn: "\u0987\u0989\u099C\u09BE\u09B0\u09A8\u09C7\u09AE \u09AC\u09BE \u09AA\u09BE\u09B8\u0993\u09AF\u09BC\u09BE\u09B0\u09CD\u09A1 \u09B8\u09A0\u09BF\u0995 \u09A8\u09AF\u09BC\u0964" } } };
@@ -792,7 +792,7 @@ Deno.serve(async (req) => {
   } catch {
     return new Response(JSON.stringify({ ok: false, error: { en: "Bad request.", bn: "\u09AD\u09C1\u09B2 \u0985\u09A8\u09C1\u09B0\u09CB\u09A7\u0964" } }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
   }
-  const env = { adminUser: Deno.env.get("ADMIN_USER") ?? "", adminPass: Deno.env.get("ADMIN_PASS") ?? "", secret: Deno.env.get("TOKEN_SECRET") ?? "" };
+  const env = { adminUser: (Deno.env.get("ADMIN_USER") ?? "").trim(), adminPass: (Deno.env.get("ADMIN_PASS") ?? "").trim(), secret: (Deno.env.get("TOKEN_SECRET") ?? "").trim() };
   if (!env.secret || env.secret.length < 16 || !env.adminUser || !env.adminPass) {
     return new Response(JSON.stringify({ ok: false, error: { en: "Server is not set up yet (secrets missing).", bn: "\u09B8\u09BE\u09B0\u09CD\u09AD\u09BE\u09B0 \u098F\u0996\u09A8\u09CB \u09B8\u09C7\u099F\u0986\u09AA \u09B9\u09AF\u09BC\u09A8\u09BF\u0964" } }), { status: 500, headers: { ...CORS, "Content-Type": "application/json" } });
   }
